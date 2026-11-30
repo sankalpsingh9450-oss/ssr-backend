@@ -1,0 +1,35 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="maplibre-gl.css">
+<style>html,body,#m{margin:0;width:1080px;height:1920px;overflow:hidden;background:#000}</style>
+<script src="maplibre-gl.js"></script></head><body><div id="m"></div><script>
+const GOLD='#C9A54C';
+window.ready=false;
+const map=new maplibregl.Map({container:'m',interactive:false,attributionControl:false,fadeDuration:0,preserveDrawingBuffer:true,maxPitch:70,
+ style:{version:8,sources:{sat:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:19}},
+ layers:[{id:'sat',type:'raster',source:'sat',paint:{'raster-fade-duration':0,'raster-saturation':0.05,'raster-contrast':0.06}}]},
+ center:[77.25,28.6],zoom:9.5});
+function pinImg(dashed,scale=2){const w=56*scale,h=72*scale,c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.scale(scale,scale);
+ g.beginPath();g.moveTo(28,70);g.bezierCurveTo(20,52,6,42,6,26);g.arc(28,26,22,Math.PI,0);g.bezierCurveTo(50,42,36,52,28,70);g.closePath();
+ if(dashed){g.fillStyle='rgba(20,18,14,0.55)';g.fill();g.setLineDash([6,4]);g.lineWidth=3.5;g.strokeStyle=GOLD;g.stroke();g.setLineDash([]);g.beginPath();g.arc(28,26,7,0,7);g.strokeStyle=GOLD;g.lineWidth=3;g.stroke();}
+ else{g.fillStyle=GOLD;g.fill();g.lineWidth=2.5;g.strokeStyle='#fff';g.stroke();g.beginPath();g.arc(28,26,8,0,7);g.fillStyle='#fff';g.fill();}
+ return {width:w,height:h,data:g.getImageData(0,0,w,h).data};}
+const fc=f=>({type:'FeatureCollection',features:f});
+map.on('load',()=>{
+ map.addImage('pin',pinImg(false),{pixelRatio:2});map.addImage('pinD',pinImg(true),{pixelRatio:2});
+ for(const id of ['routes','bound','pulse','spin','lpins'])map.addSource(id,{type:'geojson',data:fc([])});
+ map.addLayer({id:'routes-case',type:'line',source:'routes',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#1a1408','line-width':9,'line-opacity':0.45}});
+ map.addLayer({id:'routes',type:'line',source:'routes',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':GOLD,'line-width':5}});
+ map.addLayer({id:'bound-case',type:'line',source:'bound',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#1a1408','line-width':8,'line-opacity':0.45}});
+ map.addLayer({id:'bound',type:'line',source:'bound',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':GOLD,'line-width':4.5}});
+ map.addLayer({id:'pulse',type:'circle',source:'pulse',paint:{'circle-color':GOLD,'circle-radius':['get','r'],'circle-opacity':['get','o'],'circle-pitch-alignment':'map','circle-stroke-color':GOLD,'circle-stroke-width':2,'circle-stroke-opacity':['get','so']}});
+ map.addLayer({id:'lpins',type:'symbol',source:'lpins',layout:{'icon-image':['get','img'],'icon-anchor':'bottom','icon-size':['get','s'],'icon-offset':['get','off'],'icon-allow-overlap':true,'icon-ignore-placement':true},paint:{'icon-opacity':['get','o']}});
+ map.addLayer({id:'spin',type:'symbol',source:'spin',layout:{'icon-image':'pin','icon-anchor':'bottom','icon-size':['get','s'],'icon-offset':['get','off'],'icon-allow-overlap':true,'icon-ignore-placement':true},paint:{'icon-opacity':['get','o']}});
+ window.ready=true;});
+window.setFrame=(st)=>new Promise(res=>{
+ map.jumpTo(st.cam);
+ map.getSource('routes').setData(fc(st.routes.map(c=>({type:'Feature',geometry:{type:'LineString',coordinates:c}}))));
+ map.getSource('bound').setData(fc(st.bound?[{type:'Feature',geometry:{type:'LineString',coordinates:st.bound}}]:[]));
+ map.getSource('pulse').setData(fc(st.pulse?[{type:'Feature',properties:st.pulse,geometry:{type:'Point',coordinates:st.S}}]:[]));
+ map.getSource('spin').setData(fc(st.spin?[{type:'Feature',properties:st.spin,geometry:{type:'Point',coordinates:st.S}}]:[]));
+ map.getSource('lpins').setData(fc(st.lpins.map(p=>({type:'Feature',properties:p,geometry:{type:'Point',coordinates:p.pt}}))));
+ map.once('idle',()=>res(true)); map.triggerRepaint();});
+</script></body></html>
